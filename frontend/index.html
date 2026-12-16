@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Expense Tracker | 3-Tier MERN</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #0f172a; }
+    .topbar { background: #0f172a; color: #fff; padding: 14px 28px; display: flex; justify-content: space-between; align-items: center; }
+    .topbar h1 { margin: 0; font-size: 18px; }
+    .badge { background: #2563eb; padding: 2px 8px; border-radius: 4px; font-size: 11px; text-transform: uppercase; margin-left: 8px; }
+    .meta { font-size: 13px; color: #cbd5e1; display: flex; gap: 14px; }
+    .container { max-width: 900px; margin: 28px auto; padding: 0 20px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    .card { background: #fff; padding: 18px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 20px; }
+    .card h3 { margin: 0 0 8px; font-size: 12px; color: #64748b; text-transform: uppercase; }
+    .num { font-size: 28px; font-weight: 700; color: #0f172a; }
+    .form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; }
+    input, select { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:hover { background: #1d4ed8; }
+    .btn-del { background: #ef4444; padding: 5px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
+    th { font-size: 12px; color: #475569; text-transform: uppercase; }
+    .cat { background: #e2e8f0; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+  const { useState, useEffect } = React;
+
+  function App() {
+    const [meta, setMeta] = useState({});
+    const [expenses, setExpenses] = useState([]);
+    const [form, setForm] = useState({ title: '', amount: '', category: 'Food' });
+
+    const loadData = async () => {
+      const [m, e] = await Promise.all([
+        fetch('/api/meta').then(r => r.json()),
+        fetch('/api/expenses').then(r => r.json())
+      ]);
+      setMeta(m);
+      setExpenses(e);
+    };
+
+    useEffect(() => { loadData(); }, []);
+
+    const addExpense = async (e) => {
+      e.preventDefault();
+      if (!form.title.trim() || !form.amount) return;
+      await fetch('/api/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form)
+      });
+      setForm({ title: '', amount: '', category: 'Food' });
+      loadData();
+    };
+
+    const deleteExpense = async (id) => {
+      await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      loadData();
+    };
+
+    const total = expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const highest = expenses.length ? Math.max(...expenses.map(i => Number(i.amount || 0))) : 0;
+
+    return (
+      <>
+        <div className="topbar">
+          <h1>{meta.appName || 'Expense Tracker'} <span className="badge">{meta.env}</span></h1>
+          <div className="meta">
+            <span><b>Owner:</b> {meta.owner}</span>
+            <span><b>Tier:</b> {meta.tier}</span>
+            <span><b>App VM:</b> {meta.appHost}</span>
+            <span><b>DB Host:</b> {meta.dbHost}</span>
+          </div>
+        </div>
+
+        <div className="container">
+          <div className="stats">
+            <div className="card"><h3>Total Spent</h3><div className="num" style={{color:'#2563eb'}}>₹{total.toFixed(2)}</div></div>
+            <div className="card"><h3>Total Entries</h3><div className="num">{expenses.length}</div></div>
+            <div className="card"><h3>Highest Expense</h3><div className="num">₹{highest.toFixed(2)}</div></div>
+          </div>
+
+          <div className="card">
+            <h3>Add New Expense</h3>
+            <form className="form-grid" onSubmit={addExpense}>
+              <input placeholder="Description (e.g., Team Lunch)" value={form.title} onChange={e => setForm({...form, title: e.target.value})} required />
+              <input type="number" step="0.01" placeholder="Amount" value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} required />
+              <select value={form.category} onChange={e => setForm({...form, category: e.target.value})}>
+                <option>Food</option><option>Travel</option><option>Shopping</option><option>Bills</option><option>Other</option>
+              </select>
+              <button type="submit">+ Add</button>
+            </form>
+          </div>
+
+          <div className="card">
+            <h3>Live MongoDB Records (expenses collection)</h3>
+            <table>
+              <thead>
+                <tr><th>Description</th><th>Category</th><th>Amount</th><th>Date</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                {expenses.map(item => (
+                  <tr key={item._id}>
+                    <td><b>{item.title}</b></td>
+                    <td><span className="cat">{item.category}</span></td>
+                    <td>₹{Number(item.amount).toFixed(2)}</td>
+                    <td>{new Date(item.createdAt).toLocaleDateString()}</td>
+                    <td><button className="btn-del" onClick={() => deleteExpense(item._id)}>Delete</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
